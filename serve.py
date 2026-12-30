@@ -67,6 +67,8 @@ MAX_TOOLS = 128
 KEEP_RECENT_RESULTS = 12
 FINISH_MARGIN_SEC = 180
 RETRY_WAITS = (5, 15, 30, 60, 120)
+# a tool call left as raw gpt-oss harmony text: "to=functions.<name> ... <|message|>"
+HARMONY_CALL = re.compile(r"to=functions\.([A-Za-z_][\w-]*)[^<{]*(?:<\|constrain\|>[^<]*)?<\|message\|>\s*")
 # times an empty turn (no text, no tool call) is re-sent unchanged before nudging
 EMPTY_RESAMPLES = int(os.environ.get("EMPTY_RESAMPLES", "6"))
 # How endpoints word an error saying the conversation no longer fits (xAI's:
@@ -713,6 +715,48 @@ class Reply:
     except ValueError:
       return False
 
+  def salvage(self, names: set[str]) -> bool:
+    """Recovers a tool call the endpoint left as raw harmony text.
+
+    gpt-oss sometimes addresses a tool from the wrong channel
+    (`<|channel|>analysis to=functions.bash ... <|message|>{...}`); some
+    servers then return it as plain text or drop it into the reasoning
+    instead of a tool call. When the text or reasoning holds such a call to
+    a known tool with a JSON-object argument, turn it into a real tool call
+    and strip the raw tokens from the visible text.
+
+    Args:
+      names: The function names the model was offered.
+
+    Returns:
+      Whether a call was recovered.
+    """
+    if self.calls:
+      return False
+    for field in ("text", "reasoning"):
+      source = getattr(self, field)
+      for match in HARMONY_CALL.finditer(source):
+        name = match.group(1)
+        if name not in names:
+          continue
+        try:
+          args, _ = json.JSONDecoder().raw_decode(source, match.end())
+        except ValueError:
+          continue
+        if not isinstance(args, dict):
+          continue
+        self.calls[0] = {
+            "id": f"salvaged_{abs(hash(source)) % 10**8}",
+            "name": name,
+            "arguments": json.dumps(args),
+            "extra": {},
+            "function_extra": {},
+        }
+        if field == "text":
+          self.text = source[: match.start()].split("<|start|>")[0].strip()
+        return True
+    return False
+
   def message(self) -> dict[str, Any]:
     """Builds the assistant message dict for the conversation history.
 
@@ -863,6 +907,10 @@ class Agent:
       # what it streamed is the answer if the summary call fails too
       except CutOff:
         return await self.finish("Time is almost up.")
+      if reply.salvage({t["function"]["name"] for t in self.tools}):
+        await self.session.log(
+            f"recovered a raw-text tool call to {reply.calls[0]['name']}"
+        )
       arguments = [parse_arguments(call) for call in reply.calls.values()]
       if reply.text or reply.calls:
         # A turn with neither (its output went to hidden reasoning, or a content

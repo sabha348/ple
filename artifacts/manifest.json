@@ -1,20 +1,20 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-30T13:05:22Z",
+  "created": "2026-12-30T13:14:01Z",
   "harness": {
     "name": "ple-harness",
     "model_api": "google-cloud/gpt-oss-120b",
-    "tree": "b1c0e33eec3648ec06bb8b5f1674292978dc90908c7990dfc662d71e58cfb381",
+    "tree": "ebc2dc4fa56bad196dadc280c5a275162cd4d43b46588495f16502f090a53180",
     "files": {
       ".gitignore": "100644 fda3ba9bfb473fac576abce66431240652b74131",
       "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
       "README.md": "100644 ffe370cfabe27817ee8795ef5fabf66eaa13e6a9",
-      "experiments.csv": "100644 07a4ffff93d84bce40d25ab33256ffdd9b72a82e",
+      "experiments.csv": "100644 29bf06d0ffca68ca81360d3af0d56ed300cab013",
       "harness.py": "100644 e55329d5f4d1cfe12f1cd663a8800cce041a0919",
       "notes/01-kit-recon.md": "100644 8fc90dba55a815f4b9cf51cd7bddc0a8b2cce1d5",
       "requirements.txt": "100644 13ba6dbe5a230d71da63dd42ee49e86f580056dc",
-      "serve.py": "100644 711cebeceb0656932afc76f6ad3f01f26efbf74c",
+      "serve.py": "100644 b41783ed1e6b3ae15085c3f3783a482c895772b5",
       "submission.yaml": "100644 6327470ae17490684e9049924079fada1edcdb12",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
       "tools/model_proxy/config.yaml": "100644 e0803e4f8335edf90c1441c0d27a498dfece56ea",
@@ -22,16 +22,16 @@
       "tools/model_proxy/judge_fallback.py": "100644 0dd54a5704d13c9057c957751a8236fc9c2facb8",
       "tools/model_proxy/start.sh": "100755 603e051fa706eed4f474c447af5b33ec29ff67ab"
     },
-    "commit": "9f56af17ed3b2727fd990bf7c7a698b34fad893b",
+    "commit": "1e04cd470b891ea8078c6ff672e1a15add30f8ec",
     "dirty": false
   },
   "tasks": {
     "heat-rejection-life-cycle-cost": {
-      "run": "ple-harness-20261230-130324",
-      "trial": "heat-rejection-life-cycle-cost__T79tHC9",
+      "run": "ple-harness-20261230-130935",
+      "trial": "heat-rejection-life-cycle-cost__K75kGqZ",
       "ended": "ok",
       "reward": 0.0,
-      "tree": "b1c0e33eec3648ec06bb8b5f1674292978dc90908c7990dfc662d71e58cfb381",
+      "tree": "ebc2dc4fa56bad196dadc280c5a275162cd4d43b46588495f16502f090a53180",
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {},
       "final_message": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
