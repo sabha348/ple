@@ -19,7 +19,10 @@ Watching Claude do something is **exposure**, not a level.
 - Docker images vs containers; a CA certificate and why TLS failed inside Docker.
 
 ### 2. Concepts understood with assistance
-- (none assessed yet)
+- Context re-sending: each model call re-sends the whole conversation, so tokens go mostly to context.
+  Stated this independently on 2026-12-30 (first step toward level 2).
+- Root cause of the 0 score: identified "save results as you go". Needs refining: the grader only reads
+  the deliverable files, so intermediate saves don't score.
 
 ### 3. Concepts independently explained
 - (none yet)
@@ -28,6 +31,8 @@ Watching Claude do something is **exposure**, not a level.
 - (none yet)
 
 ### 5. Engineering decisions and reasoning (owner's part)
+- Chose option B (improve token efficiency before spending the remaining budget): measure and
+  fix before re-running. Good judgment: don't spend scarce resources repeating a known failure.
 - Chose a zero-budget path. This constraint drove every later decision: model, provider, scope.
 - Picked Sybil after finding it, and asked for a check that it was "true and secure" before using
   it. That is good practice: verify a third-party service before sending it data.
@@ -48,6 +53,8 @@ Watching Claude do something is **exposure**, not a level.
   (build, run, ps, logs, exec), `uv` (Python environments).
 
 ### 8. Mistakes and misconceptions
+- Agent-loop trace (2026-12-30): answered "model called once". The loop calls the model once per turn
+  (3 times in the exercise). `continue` restarts the loop. Revisit with a hint.
 - Expected that a "free model" could be run for free anywhere. In fact free tiers are bounded by
   request/token quotas, and running models locally needs hardware (a GPU, enough memory).
 
