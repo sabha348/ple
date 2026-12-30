@@ -76,3 +76,15 @@ deadline-aware retries, Responses API fallback), node-protocol, hermes-opus, pi-
 4 CPU, 15 GB RAM, ~61 GB free disk; dockerd can be started (root). The full dev set wants 6 CPU / 16.25 GB
 per slot and about 17 GB per world image (12 tasks). So the checks tasks are probably fine here, but the world tasks
 probably need a larger machine. The container is ephemeral (6-hour tasks vs. session reclaim).
+
+## Update 2026-12-30
+
+- Task images (e.g. wind-diaphragm-shear) are built `FROM python:3.12-slim` with poppler-utils, zip, jq, and
+  ifcopenshell, ezdxf, pdfplumber, pymupdf, openpyxl, python-docx, reportlab, scipy, shapely, CoolProp,
+  trimesh, pycel, matplotlib, networkx. So the agent's tools run in the task container as is; there is no need to ship wheels.
+- Instructions tell the agent to write a complete first deliverable within ~100 steps and iterate in place.
+- Dev model and judge: `google-cloud/gemini-3.8-flash`, served locally from a free AI Studio key via
+  `tools/model_proxy` (LiteLLM). Judge = gemini-3.8-flash (Opus 5.5, Argon, Carbon and Neon are not available on free
+  quota), so local rubric scores only approximate the official judge.
+- This container's egress needs the proxy CA inside Docker builds: base images (debian:bookworm,
+  python:3.12-slim) are re-tagged locally with the CA installed (scratchpad/cafix/patch.sh).
