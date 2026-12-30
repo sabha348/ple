@@ -1,11 +1,11 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-30T13:14:01Z",
+  "created": "2026-12-30T13:18:23Z",
   "harness": {
     "name": "ple-harness",
     "model_api": "google-cloud/gpt-oss-120b",
-    "tree": "ebc2dc4fa56bad196dadc280c5a275162cd4d43b46588495f16502f090a53180",
+    "tree": "754488751a0a6055c8545c2db8b8ef6a91d696a4d2e3a6936078d8ab2a7dac0d",
     "files": {
       ".gitignore": "100644 fda3ba9bfb473fac576abce66431240652b74131",
       "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
@@ -14,7 +14,7 @@
       "harness.py": "100644 e55329d5f4d1cfe12f1cd663a8800cce041a0919",
       "notes/01-kit-recon.md": "100644 8fc90dba55a815f4b9cf51cd7bddc0a8b2cce1d5",
       "requirements.txt": "100644 13ba6dbe5a230d71da63dd42ee49e86f580056dc",
-      "serve.py": "100644 b41783ed1e6b3ae15085c3f3783a482c895772b5",
+      "serve.py": "100644 b373ed26777e2d3cba59b435a0d39cb9c4a30ca3",
       "submission.yaml": "100644 6327470ae17490684e9049924079fada1edcdb12",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
       "tools/model_proxy/config.yaml": "100644 e0803e4f8335edf90c1441c0d27a498dfece56ea",
@@ -22,16 +22,16 @@
       "tools/model_proxy/judge_fallback.py": "100644 0dd54a5704d13c9057c957751a8236fc9c2facb8",
       "tools/model_proxy/start.sh": "100755 603e051fa706eed4f474c447af5b33ec29ff67ab"
     },
-    "commit": "1e04cd470b891ea8078c6ff672e1a15add30f8ec",
+    "commit": "b97c420c6f9033af030745f275409a06a1a27ac2",
     "dirty": false
   },
   "tasks": {
     "heat-rejection-life-cycle-cost": {
-      "run": "ple-harness-20261230-130935",
-      "trial": "heat-rejection-life-cycle-cost__K75kGqZ",
+      "run": "ple-harness-20261230-131629",
+      "trial": "heat-rejection-life-cycle-cost__LrS6B9W",
       "ended": "ok",
       "reward": 0.0,
-      "tree": "ebc2dc4fa56bad196dadc280c5a275162cd4d43b46588495f16502f090a53180",
+      "tree": "754488751a0a6055c8545c2db8b8ef6a91d696a4d2e3a6936078d8ab2a7dac0d",
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {},
       "final_message": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",

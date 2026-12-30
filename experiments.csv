@@ -1,2 +1,3 @@
 date,change,model,judge,task_subset,mean_score,tokens,cost_usd,runtime_min,notes
 2026-12-30,baseline custom-openai unchanged,gpt-oss-120b (Sybil),gpt-oss-120b,heat-rejection-life-cycle-cost,0.000,~17k,0,0.1,"3 empty replies in a row -> done with nothing (failure: stopped early / empty turn)"
+2026-12-30,empty-turn resampling + harmony salvage,gpt-oss-120b (Sybil),gpt-oss-120b,heat-rejection-life-cycle-cost,0.000,n/a,0,0.2,"still ~75% empty turns on Sybil gpt-oss (endpoint issue); switched dev model to gemma-4-26b (4/4 usable)"
