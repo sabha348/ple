@@ -93,3 +93,7 @@ probably need a larger machine. The container is ephemeral (6-hour tasks vs. ses
   Argon, Carbon, Neon and 3.1-pro have no free quota. One agentic task needs hundreds of calls with
   20k–200k-token prompts. kit check status: submission.yaml, files, build and listen PASS; the model stage passed
   once, and smoke failed only because the quota and 503s ran out the 10-minute smoke clock.
+- **OpenRouter free Gemma (2026-12-30):** `google/gemma-4-26b-a4b-it:free` is backed by Google AI Studio's free pool.
+  2 of 8 tiny prompts succeeded; 0 of 4 at ~22k tokens (upstream 429). Account is free tier (50 req/day).
+  Paid prices on OpenRouter (per M tokens, in/out): gemma-4-26b $0.045/$0.221, gpt-oss-120b $0.09/$0.36,
+  gemini-3.8-flash $0.75/$3.75.
