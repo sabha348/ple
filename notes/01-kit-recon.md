@@ -88,3 +88,8 @@ probably need a larger machine. The container is ephemeral (6-hour tasks vs. ses
   quota), so local rubric scores only approximate the official judge.
 - This container's egress needs the proxy CA inside Docker builds: base images (debian:bookworm,
   python:3.12-slim) are re-tagged locally with the CA installed (scratchpad/cafix/patch.sh).
+- **Free AI Studio tier is not viable (2026-12-30):** gemini-3.8-flash is capped at 20 requests/day
+  (GenerateRequestsPerDayPerProjectPerModel-FreeTier = 20), and gemma-4-26b at 16,000 input tokens/minute.
+  Argon, Carbon, Neon and 3.1-pro have no free quota. One agentic task needs hundreds of calls with
+  20k–200k-token prompts. kit check status: submission.yaml, files, build and listen PASS; the model stage passed
+  once, and smoke failed only because the quota and 503s ran out the 10-minute smoke clock.
