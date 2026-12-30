@@ -1,12 +1,14 @@
-# Local-only proxy: serves the google-cloud model names from a Google AI Studio key
-# (docs/models.md allows any proxy that serves the same names). Never used in evaluation.
+# Local-only proxy for development runs. It serves the google-cloud model name `gemma-4-26b` from
+# OpenRouter's hosted google/gemma-4-26b-a4b-it (same model; docs/models.md allows any proxy that
+# serves the same names). The OpenRouter key is injected by the environment's network proxy, never stored here.
+# Never used in evaluation, where the organizers' gateway serves the model.
 model_list:
-  - {model_name: gemini-3.8-flash, litellm_params: {model: gemini/gemini-3.8-flash, api_key: os.environ/GEMINI_API_KEY}}
+  - model_name: gemma-4-26b
+    litellm_params: {model: openrouter/google/gemma-4-26b-a4b-it:free, api_key: proxy-injected}
 litellm_settings:
   callbacks: [effort_default.instance, judge_fallback.instance]
   drop_params: true
-  num_retries: 6
-  retry_after: 10
+  num_retries: 2
   request_timeout: 1800
 general_settings:
   master_key: os.environ/MODEL_PROXY_KEY
