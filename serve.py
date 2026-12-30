@@ -67,6 +67,8 @@ MAX_TOOLS = 128
 KEEP_RECENT_RESULTS = 12
 FINISH_MARGIN_SEC = 180
 RETRY_WAITS = (5, 15, 30, 60, 120)
+# times an empty turn (no text, no tool call) is re-sent unchanged before nudging
+EMPTY_RESAMPLES = int(os.environ.get("EMPTY_RESAMPLES", "6"))
 # How endpoints word an error saying the conversation no longer fits (xAI's:
 # "maximum prompt length is N but the request contains M tokens"). OpenAI's
 # error for too many tools ("'tools': array too long") does not match.
@@ -847,7 +849,7 @@ class Agent:
         {"role": "user", "content": self.session.instruction},
     ]
     # head: the text of an answer cut off at the output limit
-    nudges, head = 0, ""
+    nudges, head, resamples = 0, "", 0
     while True:
       left = self.session.time_left()
       if left is not None and left < self.finish_margin:
@@ -884,6 +886,15 @@ class Agent:
               ),
           })
           continue
+        if not visible(reply.text) and resamples < EMPTY_RESAMPLES:
+          # An empty turn (no text, no tool call) is usually a transient
+          # endpoint/parser glitch: ask the same question again unchanged.
+          resamples += 1
+          await self.session.log(
+              f"empty reply (finish {reply.finish}); resampling"
+              f" {resamples}/{EMPTY_RESAMPLES}"
+          )
+          continue
         if visible(reply.text) or nudges >= 2:
           return text or self.session.final_message
         nudges += 1  # only consecutive empty turns end the run
@@ -895,7 +906,7 @@ class Agent:
             ),
         })
         continue
-      nudges, head = 0, ""
+      nudges, head, resamples = 0, "", 0
       for call, args in zip(reply.calls.values(), arguments):
         result = (
             await self.run_tool(call["name"], args)

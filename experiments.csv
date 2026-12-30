@@ -1,1 +1,2 @@
 date,change,model,judge,task_subset,mean_score,tokens,cost_usd,runtime_min,notes
+2026-12-30,baseline custom-openai unchanged,gpt-oss-120b (Sybil),gpt-oss-120b,heat-rejection-life-cycle-cost,0.000,~17k,0,0.1,"3 empty replies in a row -> done with nothing (failure: stopped early / empty turn)"
