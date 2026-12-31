@@ -30,3 +30,33 @@ Candidate fix: shorten in batches every N turns, giving one cache break per N tu
   7.6 to 0.9 tokens/s at about 17k tokens. That's fine for a smoke test, far too slow for real runs.
 - The cloud machine is recycled when the session is idle (seen with `uptime`), which stops Docker and
   every background server. See `notes/runbook.md`.
+
+## Before/after: `SHORTEN_EVERY=1` vs `10` (same task, same model)
+The "after" server ran with `-np 1 --cache-ram 0 -c 49152`. Its memory held flat at 8.8 GB for 100 minutes
+(logged every minute), so the out-of-memory problem was fixed. Both runs are compared over their first
+21 model calls:
+
+| | Cache breaks | Tokens re-read | Prompt-reading time | Mean context | Peak context |
+|---|---|---|---|---|---|
+| every turn (before) | 5 | 53,858 | 56.4 min | 12,149 | 17,436 |
+| every 10 (after) | **1** | **15,963 (−70%)** | **14.4 min (−74%)** | 11,425 | 14,033 |
+
+Over the whole run, batches happened at 20, 30 and 40 tool calls, with exactly one cache break each.
+**Caveats:**
+- These are two different runs; the model chose different actions, so context sizes aren't directly
+  comparable.
+- The server setup also changed (one slot, no RAM cache).
+- One run each, so there is no measure of variance.
+The cache-break count follows directly from the code, so it is reliable. The time saving is indicative.
+
+## Behaviour of the weak model (Qwen3-4B; does not predict Gemma)
+- 47 model actions, no harness errors. Stopped by the test's own 100-minute limit.
+- It **never read a saved file** (0 of 47 actions) and re-ran the same `unzip -p` 20 times.
+- The checkpoint fired at 40, but it **wrote no deliverable** afterwards.
+- So the "grep the saved file" hint and the checkpoint did not change this model's behaviour. Gemma 26B
+  may differ; the real run will tell.
+
+## Analysis pitfall found
+The trajectory records the harness's own saves (`mkdir`, `write_file` to `/tmp/work/out`) as tool calls:
+15 of 62 entries in this run. Count model actions separately when analysing trajectories (run 5's 144
+predates the saves, so it is unaffected).
