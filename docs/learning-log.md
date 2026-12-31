@@ -30,6 +30,10 @@ Watching Claude do something is **exposure**, not a level.
 - **Cost of a result = size × number of later re-sends:** applied it correctly (estimated 355k vs ~300k
   actual; the method was right, the count off by one range). Level 2.
 
+- **Symptom vs contributing factor vs root cause (2026-12-31):** classified five pieces of run-5 evidence
+  without help. 4 of 5 matched; picked the right root cause (the model ignored an instruction the
+  harness never enforced). Level 2 for this classification task; not yet shown on a new problem.
+
 ### 4. Concepts independently implemented
 - (none yet)
 
