@@ -5,3 +5,4 @@
 __pycache__/
 *.pyc
 runs/
+tools/fake_model/checks.json
