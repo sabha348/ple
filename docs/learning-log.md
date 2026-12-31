@@ -64,10 +64,17 @@ Watching Claude do something is **exposure**, not a level.
   retries used up the 10-minute task clock.
 
 ### 7. Tools and commands seen
+- Test double: a fake model server to test the whole system for free (`tools/fake_model`); `--no-export`
+  to keep test output out of the submission; `uptime` to detect a machine restart.
 - `git` (commit, push, branch), `curl` (HTTP status codes 200/401/429/503), `docker`
   (build, run, ps, logs, exec), `uv` (Python environments).
 
 ### 8. Mistakes and misconceptions
+- **Hypothesis not checked against the exact evidence (2026-12-31):** blamed the 12 extra characters on
+  "an extra newline each time", but that predicts 1–2 characters, not 12. The real cause was the
+  `exit code 0` line (11 characters + newline), and it was a test bug, not a harness bug. The proposed fix
+  would have changed correct code. Habit to build: ask what number your hypothesis predicts. (Correctly
+  judged that the saved file had everything the model needed.)
 - Python slicing: read `results[:-12]` as "keep the last 12". The effect is right, but the slice
   itself selects everything *except* the last 12 (the ones to shorten). Practise slices.
 - Agent-loop trace (2026-12-30): answered "model called once". The loop calls the model once per turn

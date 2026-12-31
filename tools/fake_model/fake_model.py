@@ -46,7 +46,13 @@ def next_step(messages: list[dict]) -> tuple[str | None, str]:
     check("2 the cap is applied", len(first) < 8300, f"{len(first)} chars seen")
     return (f"wc -c {saved.group(1)}" if saved else "echo no-file"), ""
   if len(tools) == 2:
-    check("3 saved file holds the full output", str(BIG + 1) in last, last[:80])
+    # the file holds the tool's whole result, which bash formats as
+    # "exit code N" + newline + output, so compare with the header's size
+    size = re.search(r"\((\d+) chars\)", first)
+    wc = re.search(r"^(\d+) ", last, re.M)
+    ok = bool(size and wc) and wc.group(1) == size.group(1) and int(wc.group(1)) > BIG
+    check("3 saved file holds the full output", ok,
+          f"header {size and size.group(1)}, wc {wc and wc.group(1)}")
   if "[checkpoint:" in last:
     check("4 checkpoint note arrives", True, f"after {len(tools)} tool results")
     check(
