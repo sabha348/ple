@@ -95,6 +95,11 @@ class Crossed(unittest.TestCase):
   def test_every_later_multiple_counts(self):
     self.assertTrue(serve.crossed(79, 80, 40))
 
+  def test_every_one_fires_on_each_turn_that_ran_a_tool(self):
+    self.assertTrue(serve.crossed(5, 6, 1))
+    self.assertTrue(serve.crossed(5, 8, 1))
+    self.assertFalse(serve.crossed(6, 6, 1))
+
   def test_zero_turns_it_off(self):
     self.assertFalse(serve.crossed(0, 100, 0))
 

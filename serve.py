@@ -68,6 +68,10 @@ MAX_TOOLS = 128
 # call, so results are capped when they arrive and shortened once they are old.
 RESULT_CAP_CHARS = int(os.environ.get("RESULT_CAP_CHARS", "8000"))  # ~2k tokens
 KEEP_RECENT_RESULTS = int(os.environ.get("KEEP_RECENT_RESULTS", "10"))
+# Shorten old results only every SHORTEN_EVERY tool calls (ADR 0006): each
+# shortening edits an earlier message and so breaks the provider's prompt cache
+# from there on. 1 sends the fewest tokens; larger values keep the cache longer.
+SHORTEN_EVERY = int(os.environ.get("SHORTEN_EVERY", "1"))
 OLD_RESULT_NOTE = (
     "\n[... removed to save context; if the first line names a saved file,"
     " grep or sed -n that file instead of running the tool again ...]"
@@ -1021,7 +1025,11 @@ class Agent:
       if crossed(before, self.tool_calls, CHECKPOINT_CALLS):
         self.messages[-1]["content"] += CHECKPOINT_NOTE.format(n=self.tool_calls)
         await self.session.log(f"checkpoint at {self.tool_calls} tool calls")
-      cut = self.drop_old_results()
+      cut = (
+          self.drop_old_results()
+          if crossed(before, self.tool_calls, SHORTEN_EVERY)
+          else 0
+      )
       if cut:
         await self.session.log(f"context: shortened {cut} old tool result(s)")
         self.prompt_tokens = self.estimate_prompt_tokens()
