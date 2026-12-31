@@ -68,7 +68,22 @@ MAX_TOOLS = 128
 # call, so results are capped when they arrive and shortened once they are old.
 RESULT_CAP_CHARS = int(os.environ.get("RESULT_CAP_CHARS", "8000"))  # ~2k tokens
 KEEP_RECENT_RESULTS = int(os.environ.get("KEEP_RECENT_RESULTS", "10"))
-OLD_RESULT_NOTE = "\n[... removed to save context; run the tool again if needed ...]"
+OLD_RESULT_NOTE = (
+    "\n[... removed to save context; if the first line names a saved file,"
+    " grep or sed -n that file instead of running the tool again ...]"
+)
+# Results longer than SAVE_OVER_CHARS are saved whole in the task container
+# (ADR 0005), so a cut or shortened result can be searched instead of rerun.
+SAVE_OVER_CHARS = 600
+SAVE_DIR = "/tmp/work/out"
+# Every CHECKPOINT_CALLS tool calls the harness reminds the model to write the
+# deliverable (ADR 0005); 0 turns it off.
+CHECKPOINT_CALLS = int(os.environ.get("CHECKPOINT_CALLS", "40"))
+CHECKPOINT_NOTE = (
+    "\n[checkpoint: {n} tool calls used. If the deliverable the task asks for"
+    " is not written yet, write a complete first version now from what you"
+    " know, then improve it in place.]"
+)
 FINISH_MARGIN_SEC = 180
 RETRY_WAITS = (5, 15, 30, 60, 120)
 # a tool call left as raw gpt-oss harmony text: "to=functions.<name> ... <|message|>"
@@ -277,6 +292,16 @@ MCP_TOOLS = [
         arguments={"type": "object"},
     ),
 ]
+
+
+def crossed(before: int, after: int, every: int) -> bool:
+  """Whether a count going from `before` to `after` passed a multiple of `every`.
+
+  One turn can run several tools (39 -> 41 skips 40), so this compares which
+  block of `every` each count falls in rather than testing `after == every`.
+  `every` of 0 or less means never.
+  """
+  return every > 0 and before // every < after // every
 
 
 def clip(text: str, limit: int = RESULT_CAP_CHARS) -> str:
@@ -867,6 +892,8 @@ class Agent:
   def __init__(self, session: taskbridge.Session):
     self.session = session
     self.tools = list(TOOLS)
+    self.tool_calls = 0  # tool calls run so far, for the checkpoint
+    self.saved = 0  # results saved under SAVE_DIR so far
     self.mcp: dict[str, tuple[MCPServer, dict[str, Any]]] = {}
     self.messages: list[dict[str, Any]] = []
     self.prompt_tokens = 0
@@ -990,6 +1017,10 @@ class Agent:
       left = self.session.time_left()
       if left is not None:
         self.messages[-1]["content"] += f"\n[{int(left // 60)} minutes left]"
+      before, self.tool_calls = self.tool_calls, self.tool_calls + len(arguments)
+      if crossed(before, self.tool_calls, CHECKPOINT_CALLS):
+        self.messages[-1]["content"] += CHECKPOINT_NOTE.format(n=self.tool_calls)
+        await self.session.log(f"checkpoint at {self.tool_calls} tool calls")
       cut = self.drop_old_results()
       if cut:
         await self.session.log(f"context: shortened {cut} old tool result(s)")
@@ -1598,7 +1629,7 @@ class Agent:
           return f"error: no tool named {name!r}; use mcp_find"
       if name in self.mcp:
         server, t = self.mcp[name]
-        return clip(await server.call(t["name"], args))
+        return await self.keep(await server.call(t["name"], args))
       if name == "mcp_find":
         return self.find_mcp(str(args.get("query", "")))
       handler = {
@@ -1607,11 +1638,9 @@ class Agent:
           "write_file": self.write_file,
           "edit_file": self.edit_file,
       }.get(name)
-      return (
-          clip(await handler(**args))
-          if handler
-          else f"error: there is no tool named {name}"
-      )
+      if not handler:
+        return f"error: there is no tool named {name}"
+      return await self.keep(await handler(**args))
     except taskbridge.TaskError as exc:
       return f"error: {exc}"
     except (
@@ -1637,6 +1666,32 @@ class Agent:
         if path.startswith("/")
         else posixpath.join(self.session.workdir, path)
     )
+
+  async def keep(self, text: str) -> str:
+    """Saves a long tool result whole in the task container, then clips it.
+
+    The saved path goes on the result's first line, so it survives both the cap
+    (`clip`) and later shortening (`drop_old_results`, which keeps the start).
+    Saving is best effort: if it fails, the clipped result is returned as is.
+
+    Args:
+      text: The tool's full output.
+
+    Returns:
+      The clipped output, headed by the saved file's path when it was saved.
+    """
+    if len(text) <= SAVE_OVER_CHARS:
+      return text
+    path = f"{SAVE_DIR}/{self.saved + 1:03d}.txt"
+    try:
+      if not self.saved:
+        await self.session.exec(f"mkdir -p {SAVE_DIR}", 30)
+      await self.session.write_file(path, text)
+    except (taskbridge.TaskError, RuntimeError, OSError) as exc:
+      await self.session.log(f"could not save a result: {exc}")
+      return clip(text)
+    self.saved += 1
+    return f"[full output saved: {path} ({len(text)} chars)]\n" + clip(text)
 
   async def bash(self, command: str, timeout_sec: int = 120) -> str:
     """Executes `command` with bash in the task container.

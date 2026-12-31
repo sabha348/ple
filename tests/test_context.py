@@ -2,6 +2,7 @@
 
 Run: uv run --no-project --with openai --with websockets python -m unittest discover -s tests
 """
+import asyncio
 import os
 import sys
 import types
@@ -78,6 +79,88 @@ class Clip(unittest.TestCase):
 
   def test_short_output_is_unchanged(self):
     self.assertEqual(serve.clip("ok"), "ok")
+
+
+class Crossed(unittest.TestCase):
+
+  def test_reaching_the_multiple_counts(self):
+    self.assertTrue(serve.crossed(39, 40, 40))
+
+  def test_jumping_over_the_multiple_counts(self):
+    self.assertTrue(serve.crossed(39, 41, 40))
+
+  def test_within_one_block_does_not_count(self):
+    self.assertFalse(serve.crossed(40, 79, 40))
+
+  def test_every_later_multiple_counts(self):
+    self.assertTrue(serve.crossed(79, 80, 40))
+
+  def test_zero_turns_it_off(self):
+    self.assertFalse(serve.crossed(0, 100, 0))
+
+
+class FakeSession:
+  """Stands in for taskbridge.Session: records writes, can be made to fail."""
+
+  def __init__(self, fail=False):
+    self.files, self.commands, self.fail, self.logs = {}, [], fail, []
+
+  async def exec(self, command, timeout_sec=120):
+    self.commands.append(command)
+    return {"exit_code": 0}
+
+  async def write_file(self, path, data, append=False):
+    if self.fail:
+      raise serve.taskbridge.TaskError("disk full")
+    self.files[path] = data
+    return len(data)
+
+  async def log(self, text):
+    self.logs.append(text)
+
+
+def keeper(session):
+  a = types.SimpleNamespace(session=session, saved=0)
+  return lambda text: asyncio.run(serve.Agent.keep(a, text))
+
+
+class Keep(unittest.TestCase):
+
+  def test_short_results_are_not_saved(self):
+    s = FakeSession()
+    self.assertEqual(keeper(s)("ok"), "ok")
+    self.assertEqual(s.files, {})
+
+  def test_a_long_result_is_saved_whole_and_its_path_heads_the_reply(self):
+    s = FakeSession()
+    text = "A" * 20_000
+    out = keeper(s)(text)
+    self.assertEqual(s.files, {"/tmp/work/out/001.txt": text})
+    self.assertTrue(out.startswith("[full output saved: /tmp/work/out/001.txt"))
+    self.assertLess(len(out), serve.RESULT_CAP_CHARS + 200)
+
+  def test_each_result_gets_its_own_file_and_mkdir_runs_once(self):
+    s = FakeSession()
+    keep = keeper(s)
+    keep("B" * 1000)
+    keep("C" * 1000)
+    self.assertEqual(sorted(s.files), ["/tmp/work/out/001.txt", "/tmp/work/out/002.txt"])
+    self.assertEqual(len(s.commands), 1)
+
+  def test_a_failed_save_still_returns_the_result(self):
+    out = keeper(FakeSession(fail=True))("D" * 20_000)
+    self.assertNotIn("saved", out.splitlines()[0])
+    self.assertTrue(out.startswith("DDD"))
+
+  def test_the_saved_path_survives_later_shortening(self):
+    s = FakeSession()
+    first = keeper(s)("E" * 5000)
+    msgs = [{"role": "assistant", "content": ""}, {"role": "tool", "content": first}]
+    for _ in range(serve.KEEP_RECENT_RESULTS):
+      msgs += [{"role": "assistant", "content": ""}, {"role": "tool", "content": "x" * 1000}]
+    msgs.append({"role": "assistant", "content": ""})
+    self.assertEqual(drop(agent(msgs)), 1)
+    self.assertIn("/tmp/work/out/001.txt", msgs[1]["content"])
 
 
 if __name__ == "__main__":
