@@ -64,7 +64,11 @@ TOOL_RESULT_CHARS = 30_000
 DIRECT_MCP_CHARS = 40_000
 # functions one request may offer (OpenAI's limit), the built-in four included
 MAX_TOOLS = 128
-KEEP_RECENT_RESULTS = 12
+# Token control (ADR 0004): every tool result is re-sent on each later model
+# call, so results are capped when they arrive and shortened once they are old.
+RESULT_CAP_CHARS = int(os.environ.get("RESULT_CAP_CHARS", "8000"))  # ~2k tokens
+KEEP_RECENT_RESULTS = int(os.environ.get("KEEP_RECENT_RESULTS", "10"))
+OLD_RESULT_NOTE = "\n[... removed to save context; run the tool again if needed ...]"
 FINISH_MARGIN_SEC = 180
 RETRY_WAITS = (5, 15, 30, 60, 120)
 # a tool call left as raw gpt-oss harmony text: "to=functions.<name> ... <|message|>"
@@ -275,7 +279,7 @@ MCP_TOOLS = [
 ]
 
 
-def clip(text: str, limit: int = TOOL_RESULT_CHARS) -> str:
+def clip(text: str, limit: int = RESULT_CAP_CHARS) -> str:
   """Truncates `text` in the middle if it exceeds `limit` characters.
 
   Args:
@@ -986,6 +990,10 @@ class Agent:
       left = self.session.time_left()
       if left is not None:
         self.messages[-1]["content"] += f"\n[{int(left // 60)} minutes left]"
+      cut = self.drop_old_results()
+      if cut:
+        await self.session.log(f"context: shortened {cut} old tool result(s)")
+        self.prompt_tokens = self.estimate_prompt_tokens()
       if self.prompt_tokens > self.compact_at():
         await self.compact()
 
@@ -1731,6 +1739,27 @@ class Agent:
     )
     return [m for m in self.messages[last:] if m["role"] == "tool"]
 
+  def drop_old_results(self) -> int:
+    """Shortens read tool results older than the newest `KEEP_RECENT_RESULTS`.
+
+    Runs after every tool turn, not only when the context is nearly full, so an
+    old output stops being re-sent on every later call. Unread results are never
+    touched, and a result already shortened stays under 600 characters, so
+    running this again changes nothing.
+
+    Returns:
+      How many results were shortened this time.
+    """
+    unread = {id(m) for m in self.unread()}
+    results = [m for m in self.messages if m["role"] == "tool"]
+    old = results[:-KEEP_RECENT_RESULTS] if KEEP_RECENT_RESULTS else results
+    cut = 0
+    for m in old:
+      if len(m["content"]) > 600 and id(m) not in unread:
+        m["content"] = m["content"][:400] + OLD_RESULT_NOTE
+        cut += 1
+    return cut
+
   async def compact(self, force: bool = False) -> bool:
     """Compacts conversation history without modifying unread tool results.
 
@@ -1760,11 +1789,7 @@ class Agent:
         break
       if len(m["content"]) > 600 and id(m) not in unread:
         size -= (len(m["content"]) - 400) // 4
-        m["content"] = (
-            m["content"][:400]
-            + "\n[... removed to save context; run the tool again if needed"
-            " ...]"
-        )
+        m["content"] = m["content"][:400] + OLD_RESULT_NOTE
         cuts.append(n)
     if cuts:
       await self.session.log(f"context: cut {len(cuts)} old tool results")

@@ -25,12 +25,18 @@ Watching Claude do something is **exposure**, not a level.
   the deliverable files, so intermediate saves don't score.
 
 ### 3. Concepts independently explained
-- (none yet)
+- **Trigger-condition bug (2026-12-31):** explained unprompted why the existing "shorten old results"
+  code saved nothing: it only ran when the prompt exceeded 80k, which almost never happened. Level 2.
+- **Cost of a result = size × number of later re-sends:** applied it correctly (estimated 355k vs ~300k
+  actual; the method was right, the count off by one range). Level 2.
 
 ### 4. Concepts independently implemented
 - (none yet)
 
 ### 5. Engineering decisions and reasoning (owner's part)
+- **Token control design (ADR 0004):** chose cap + shorten-every-turn, and rejected "always compact"
+  because summarising risks losing information (connected this to the earlier risk analysis). Set the
+  success criterion: under 2M tokens per task. Converted 2k tokens to 8,000 characters correctly.
 - Chose option B (improve token efficiency before spending the remaining budget): measure and
   fix before re-running. Good judgment: don't spend scarce resources repeating a known failure.
 - Chose a zero-budget path. This constraint drove every later decision: model, provider, scope.
@@ -40,6 +46,11 @@ Watching Claude do something is **exposure**, not a level.
   dependency misbehaves, evaluate an alternative), although the switch had already been made.
 
 ### 6. Debugging lessons (observed, Claude-led)
+- **A failing test can be wrong itself:** a new test expected every result to be 1,002 characters, but
+  the label `"10:"` is longer than `"9:"`. The fix was to the test, not the code. Always check which
+  side is wrong before "fixing".
+- **Shared constants have hidden users:** `TOOL_RESULT_CHARS` also limited MCP tool search. Search for
+  every use (`grep -n NAME`) before changing a shared value.
 - **Symptom:** the harness finished in 7 s with no output. **Root cause:** the model returned empty
   turns, which is a known problem with gpt-oss tool calls on some hosts. It was made worse by the
   LiteLLM proxy's stream conversion. **Evidence:** the same request gave 4/5 usable replies direct
@@ -53,6 +64,8 @@ Watching Claude do something is **exposure**, not a level.
   (build, run, ps, logs, exec), `uv` (Python environments).
 
 ### 8. Mistakes and misconceptions
+- Python slicing: read `results[:-12]` as "keep the last 12". The effect is right, but the slice
+  itself selects everything *except* the last 12 (the ones to shorten). Practise slices.
 - Agent-loop trace (2026-12-30): answered "model called once". The loop calls the model once per turn
   (3 times in the exercise). `continue` restarts the loop. Revisit with a hint.
 - Expected that a "free model" could be run for free anywhere. In fact free tiers are bounded by
