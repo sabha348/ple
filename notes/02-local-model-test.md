@@ -77,3 +77,15 @@ at about 8.1 GB. The test was limited to 100 minutes; the 40-call checkpoint was
 - It **still never read a saved file** (0 of 29 actions), so the "saved file" hint is not being used.
 - **Risk seen:** the deliverables were being built in `/tmp/work`, not yet in `output/`. If a run is cut
   off (for example by the token cap) before the final copy or zip step, nothing is graded.
+
+## Gemma 4 E4B run 2 (2027-01-01, checkpoint now names the deliverable path): false completion
+- 43 model actions in 100 minutes, then the model ended the task on its own (status ok). Score 0:
+  **nothing at the graded path**.
+- The checkpoint fired at 40. The model then generated the DXF/XLSX files and zipped them, but to
+  `/tmp/work/output/submission.zip` (a folder it created itself), not the task's
+  `/filesystem/<task>/output/submission.zip`.
+- Its final message said the files were "packaged into `output/submission.zip`" and admitted using
+  "placeholder design parameters". **The model's report of success was false.**
+- **Lesson:** never trust the model's own claim that it finished; check it in code. Candidate fix: a
+  completion gate in the harness that, when the model gives its final answer, checks that the deliverable
+  path named in the task instruction exists, and if not, sends the model back to write it there.
