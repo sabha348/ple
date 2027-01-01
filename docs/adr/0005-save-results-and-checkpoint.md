@@ -24,3 +24,10 @@
   version (refusing to continue) was rejected for now. Writes to `/tmp/work/out` are untested against the
   real evaluator until the next run.
 - **Success criterion:** a deliverable exists before 5M tokens, and fewer repeated reads than run 5.
+
+## Amendment (2027-01-01): the checkpoint names the deliverable path
+In the Gemma 4 E4B local test, the model built its deliverables in `/tmp/work` and hadn't yet copied them
+to the task's output path. A cut-off run would have left nothing graded. The checkpoint now says to write
+"at the exact path the task names for it (files left in /tmp/work are not graded)". It still names no
+task or file. This was the owner's choice. **Trade-off:** the final real run now changes two things at
+once compared with run 5 (ADR 0005 plus this wording), so a success can't be attributed to either alone.

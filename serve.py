@@ -86,7 +86,8 @@ CHECKPOINT_CALLS = int(os.environ.get("CHECKPOINT_CALLS", "40"))
 CHECKPOINT_NOTE = (
     "\n[checkpoint: {n} tool calls used. If the deliverable the task asks for"
     " is not written yet, write a complete first version now from what you"
-    " know, then improve it in place.]"
+    " know, at the exact path the task names for it (files left in /tmp/work"
+    " are not graded), then improve it in place.]"
 )
 FINISH_MARGIN_SEC = 180
 RETRY_WAITS = (5, 15, 30, 60, 120)
