@@ -21,16 +21,26 @@ import ssl
 import aiohttp
 from aiohttp import web
 
+GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
 # served name -> (upstream base URL, upstream model id)
 ROUTES = {
     "gpt-oss-120b": ("https://api.hub.sybil.com/v1", "openai/gpt-oss-120b"),
     "gemma-4-26b": ("https://api.hub.sybil.com/v1", "google/gemma-4-26B-A4B-it"),
+    "gemini-4-hydrogen": (GEMINI, "gemini-4-hydrogen"),
 }
-HIGHEST = {"gpt-oss-120b": "high"}
+# Upstreams whose key is read from an environment variable at start-up instead of
+# being injected by the network proxy. The key is never stored in this repository.
+KEY_ENV = {GEMINI: "GOOGLE_GENERATIVE_AI_API_KEY"}
+HIGHEST = {"gpt-oss-120b": "high", "gemini-4-hydrogen": "high"}
 EFFORT_FIELDS = ("reasoning_effort", "reasoning", "thinking", "chat_template_kwargs")
 HOSTED = ("web_search_options",)
 KEY = os.environ["MODEL_PROXY_KEY"]
 SSL = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE"))
+
+
+def upstream_key(base):
+  name = KEY_ENV.get(base)
+  return os.environ.get(name, "") if name else "proxy-injected"
 
 
 def error(status, message):
@@ -63,7 +73,7 @@ async def chat(request):
       async with s.post(
           f"{base}/chat/completions",
           json=body,
-          headers={"Authorization": "Bearer proxy-injected"},
+          headers={"Authorization": f"Bearer {upstream_key(base)}"},
           ssl=SSL,
       ) as up:
         resp = web.StreamResponse(status=up.status)
