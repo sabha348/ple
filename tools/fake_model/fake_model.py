@@ -10,7 +10,8 @@ records checks on what it saw in checks.json beside this file:
      holds all 20,001 characters with `wc -c`;
   3. run cheap `echo` steps until a "[checkpoint: ...]" note appears;
   4. by then the first big result must be shortened and still name its file;
-  5. answer "done" with no tool call, which ends the task.
+  5. answer "done" with no tool call, writing no deliverable: the harness's
+     completion gate must send it back with the real path, at most twice.
 
 Local testing only: never use it to produce artifacts (eval/run.py --no-export).
 Run: uv run --no-project --with aiohttp==3.12.15 python -I fake_model.py
@@ -37,6 +38,16 @@ def check(name: str, ok: bool, detail: str) -> None:
 def next_step(messages: list[dict]) -> tuple[str | None, str]:
   """Returns (bash command or None to finish, text) for this conversation."""
   tools = [m for m in messages if m.get("role") == "tool"]
+  gates = [m["content"] for m in messages
+           if m.get("role") == "user" and "[completion check" in str(m.get("content"))]
+  if gates:
+    real = re.search(r"check by the harness: (\S+) does not exist", gates[-1])
+    check("6 completion gate names the real deliverable path",
+          bool(real) and real.group(1).startswith("/filesystem/"),
+          real.group(1) if real else gates[-1][:100])
+    check("7 gate sends the model back a bounded number of times",
+          len(gates) <= 2, f"{len(gates)} gate message(s) so far")
+    return None, "done: fake run finished (still no deliverable)"
   if not tools:
     return f"python3 -c \"print('L' * {BIG})\"", ""
   first, last = tools[0]["content"], tools[-1]["content"]

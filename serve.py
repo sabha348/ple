@@ -33,6 +33,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import sys
 import types
 from typing import Any
@@ -80,6 +81,18 @@ OLD_RESULT_NOTE = (
 # (ADR 0005), so a cut or shortened result can be searched instead of rerun.
 SAVE_OVER_CHARS = 600
 SAVE_DIR = "/tmp/work/out"
+# Completion gate (ADR 0007): when the model gives its final answer, the
+# harness checks that the deliverable path(s) the instruction names exist and
+# are not empty, and sends the model back at most GATE_TRIES times if not.
+DELIVERABLE = re.compile(r"write your deliverables? to `([^`]+)`", re.IGNORECASE)
+GATE_TRIES = int(os.environ.get("GATE_TRIES", "2"))
+GATE_NOTE = (
+    "[completion check by the harness: {paths} does not exist or is empty."
+    " The task is graded only from that exact path; files elsewhere, such as"
+    " in /tmp/work, are not graded. Write the deliverable there now (copy or"
+    " zip your files into it), check it with ls -la, then give your final"
+    " summary.]"
+)
 # Every CHECKPOINT_CALLS tool calls the harness reminds the model to write the
 # deliverable (ADR 0005); 0 turns it off.
 CHECKPOINT_CALLS = int(os.environ.get("CHECKPOINT_CALLS", "40"))
@@ -297,6 +310,15 @@ MCP_TOOLS = [
         arguments={"type": "object"},
     ),
 ]
+
+
+def deliverable_paths(instruction: str | None) -> list[str]:
+  """Returns the deliverable paths named in the instruction's standard preamble.
+
+  The evaluator opens every instruction with "... write your deliverable to
+  `<path>`." The same code reads it for every task; no match means no check.
+  """
+  return DELIVERABLE.findall(instruction or "")
 
 
 def crossed(before: int, after: int, every: int) -> bool:
@@ -898,6 +920,7 @@ class Agent:
     self.session = session
     self.tools = list(TOOLS)
     self.tool_calls = 0  # tool calls run so far, for the checkpoint
+    self.gate_tries = 0  # times the completion gate sent the model back
     self.saved = 0  # results saved under SAVE_DIR so far
     self.mcp: dict[str, tuple[MCPServer, dict[str, Any]]] = {}
     self.messages: list[dict[str, Any]] = []
@@ -993,6 +1016,19 @@ class Agent:
               f" {resamples}/{EMPTY_RESAMPLES}"
           )
           continue
+        if visible(reply.text) and self.gate_tries < GATE_TRIES:
+          missing = await self.missing_deliverables()
+          if missing:
+            self.gate_tries += 1
+            await self.session.log(
+                f"completion gate {self.gate_tries}/{GATE_TRIES}: missing"
+                f" {', '.join(missing)}"
+            )
+            self.messages.append({
+                "role": "user",
+                "content": GATE_NOTE.format(paths=", ".join(missing)),
+            })
+            continue
         if visible(reply.text) or nudges >= 2:
           return text or self.session.final_message
         nudges += 1  # only consecutive empty turns end the run
@@ -1675,6 +1711,25 @@ class Agent:
         if path.startswith("/")
         else posixpath.join(self.session.workdir, path)
     )
+
+  async def missing_deliverables(self) -> list[str]:
+    """Returns the instruction's deliverable paths that are absent or empty.
+
+    A path ending in "/" is a folder that must hold something; any other path
+    is a file that must be non-empty. If the check itself fails, nothing is
+    reported missing (the gate fails open rather than trapping the model).
+    """
+    missing = []
+    for path in deliverable_paths(self.session.instruction):
+      q = shlex.quote(path)
+      test = f'[ -n "$(ls -A {q} 2>/dev/null)" ]' if path.endswith("/") else f"test -s {q}"
+      try:
+        result = await self.session.exec(test, 30)
+      except (taskbridge.TaskError, RuntimeError, OSError):
+        return []
+      if result.get("exit_code") != 0:
+        missing.append(path)
+    return missing
 
   async def keep(self, text: str) -> str:
     """Saves a long tool result whole in the task container, then clips it.

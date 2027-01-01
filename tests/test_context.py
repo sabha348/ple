@@ -168,5 +168,76 @@ class Keep(unittest.TestCase):
     self.assertIn("/tmp/work/out/001.txt", msgs[1]["content"])
 
 
+PREAMBLE = ("You are working in `/filesystem/t`. The project documents are under"
+            " `/filesystem/t/` (read `task.md` there first); write your deliverable"
+            " to `/filesystem/t/output/submission.zip`. \n\nWrite a first COMPLETE"
+            " version of `output/submission.zip` ...")
+
+
+class DeliverablePaths(unittest.TestCase):
+
+  def test_the_standard_preamble_gives_the_exact_path(self):
+    self.assertEqual(serve.deliverable_paths(PREAMBLE), ["/filesystem/t/output/submission.zip"])
+
+  def test_relative_mentions_later_in_the_text_are_ignored(self):
+    self.assertNotIn("output/submission.zip", serve.deliverable_paths(PREAMBLE))
+
+  def test_plural_wording_and_folders_are_read(self):
+    text = "write your deliverables to `/filesystem/t/output/`."
+    self.assertEqual(serve.deliverable_paths(text), ["/filesystem/t/output/"])
+
+  def test_no_preamble_means_no_check(self):
+    self.assertEqual(serve.deliverable_paths("Design a pump."), [])
+    self.assertEqual(serve.deliverable_paths(None), [])
+
+
+class GateSession(FakeSession):
+  """Answers exec like a shell: exit 0 when the tested path is in `present`."""
+
+  def __init__(self, instruction, present=(), broken=False):
+    super().__init__()
+    self.instruction, self.present, self.broken = instruction, set(present), broken
+
+  async def exec(self, command, timeout_sec=120):
+    if self.broken:
+      raise serve.taskbridge.TaskError("container gone")
+    self.commands.append(command)
+    return {"exit_code": 0 if any(p in command for p in self.present) else 1}
+
+
+def missing(session):
+  a = types.SimpleNamespace(session=session)
+  return asyncio.run(serve.Agent.missing_deliverables(a))
+
+
+class MissingDeliverables(unittest.TestCase):
+
+  def test_an_absent_deliverable_is_reported_with_its_path(self):
+    self.assertEqual(missing(GateSession(PREAMBLE)), ["/filesystem/t/output/submission.zip"])
+
+  def test_a_present_deliverable_passes(self):
+    s = GateSession(PREAMBLE, present=["/filesystem/t/output/submission.zip"])
+    self.assertEqual(missing(s), [])
+    self.assertIn("test -s", s.commands[0])
+
+  def test_a_folder_deliverable_is_checked_for_contents(self):
+    s = GateSession("write your deliverables to `/filesystem/t/out/`.")
+    self.assertEqual(missing(s), ["/filesystem/t/out/"])
+    self.assertIn("ls -A", s.commands[0])
+
+  def test_no_preamble_reports_nothing_and_runs_nothing(self):
+    s = GateSession("Design a pump.")
+    self.assertEqual(missing(s), [])
+    self.assertEqual(s.commands, [])
+
+  def test_a_failing_check_fails_open(self):
+    self.assertEqual(missing(GateSession(PREAMBLE, broken=True)), [])
+
+  def test_a_path_with_spaces_is_quoted(self):
+    s = GateSession("write your deliverable to `/filesystem/my task/a b.zip`.")
+    missing(s)
+    self.assertIn("'/filesystem/my task/a b.zip'", s.commands[0])
+
+
 if __name__ == "__main__":
   unittest.main()
