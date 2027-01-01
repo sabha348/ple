@@ -60,3 +60,20 @@ The cache-break count follows directly from the code, so it is reliable. The tim
 The trajectory records the harness's own saves (`mkdir`, `write_file` to `/tmp/work/out`) as tool calls:
 15 of 62 entries in this run. Count model actions separately when analysing trajectories (run 5's 144
 predates the saves, so it is unaffected).
+
+## Gemma 4 E4B behaviour test (2027-01-01, `SHORTEN_EVERY=1`, same task)
+Setup: Google's official QAT Q4_0 file (5.15 GB), llama.cpp, 48k context, one slot, no RAM cache; memory flat
+at about 8.1 GB. The test was limited to 100 minutes; the 40-call checkpoint was not reached.
+- **Build lesson:** the recycled machine had a different CPU (2.60 GHz, no AMX or AVX-VNNI). Yesterday's
+  `GGML_NATIVE=ON` build crashed with "Illegal instruction" (exit 132). It was rebuilt as a portable build
+  (`GGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON`), which picks a CPU variant at start-up.
+- 29 model actions (38 trajectory entries, 9 of them harness saves), no harness errors.
+  490k prompt tokens (343k cached) and 17k output tokens. Slow because the model wrote long files at about
+  5 tokens/s, plus "thinking" text.
+- **Much better behaviour than Qwen3-4B:** it wrote reusable extraction scripts (`read_doc.py` and
+  others), a `constraint_register.csv`, `design_basis.md`, `simulation_engine.py` and
+  `generate_deliverables.py`, and by action 30 had started generating deliverable files (DXF schedules,
+  XLSX calcs), all without the checkpoint. Repetition was low: at most 6 reads of one path.
+- It **still never read a saved file** (0 of 29 actions), so the "saved file" hint is not being used.
+- **Risk seen:** the deliverables were being built in `/tmp/work`, not yet in `output/`. If a run is cut
+  off (for example by the token cap) before the final copy or zip step, nothing is graded.
