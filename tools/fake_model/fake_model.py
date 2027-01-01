@@ -10,8 +10,10 @@ records checks on what it saw in checks.json beside this file:
      holds all 20,001 characters with `wc -c`;
   3. run cheap `echo` steps until a "[checkpoint: ...]" note appears;
   4. by then the first big result must be shortened and still name its file;
-  5. answer "done" with no tool call, writing no deliverable: the harness's
-     completion gate must send it back with the real path, at most twice.
+  5. answer "done" without a deliverable: the completion gate must send it
+     back with the real path; it then builds a file, hands it over with
+     submit_deliverable (which must copy it to the graded path), and answers
+     "done" again, which the gate must now accept.
 
 Local testing only: never use it to produce artifacts (eval/run.py --no-export).
 Run: uv run --no-project --with aiohttp==3.12.15 python -I fake_model.py
@@ -45,9 +47,19 @@ def next_step(messages: list[dict]) -> tuple[str | None, str]:
     check("6 completion gate names the real deliverable path",
           bool(real) and real.group(1).startswith("/filesystem/"),
           real.group(1) if real else gates[-1][:100])
-    check("7 gate sends the model back a bounded number of times",
-          len(gates) <= 2, f"{len(gates)} gate message(s) so far")
-    return None, "done: fake run finished (still no deliverable)"
+    check("7 gate stops once the deliverable is handed over",
+          len(gates) == 1, f"{len(gates)} gate message(s)")
+    after = messages[[m.get("content") for m in messages].index(gates[-1]) + 1:]
+    done = [m for m in after if m.get("role") == "tool"]
+    if not done:
+      return "echo fake-deliverable > /tmp/work/sub.zip", ""
+    if len(done) == 1:
+      return ("submit_deliverable", {"path": "/tmp/work/sub.zip"}), ""
+    check("8 submit_deliverable copies to the graded path",
+          done[1]["content"].startswith("submitted: /filesystem/")
+          and "/output/submission.zip" in done[1]["content"],
+          done[1]["content"][:120])
+    return None, "done: deliverable handed over"
   if not tools:
     return f"python3 -c \"print('L' * {BIG})\"", ""
   first, last = tools[0]["content"], tools[-1]["content"]
@@ -100,8 +112,9 @@ async def completions(request: web.Request) -> web.StreamResponse:
            "total_tokens": prompt_chars // 4 + 10}
   call = None
   if command:
+    name, args = command if isinstance(command, tuple) else ("bash", {"command": command})
     call = {"index": 0, "id": f"call_{len(messages)}", "type": "function",
-            "function": {"name": "bash", "arguments": json.dumps({"command": command})}}
+            "function": {"name": name, "arguments": json.dumps(args)}}
   finish = "tool_calls" if call else "stop"
   if not req.get("stream"):
     msg = {"role": "assistant", "content": text or None}

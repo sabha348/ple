@@ -89,9 +89,9 @@ GATE_TRIES = int(os.environ.get("GATE_TRIES", "2"))
 GATE_NOTE = (
     "[completion check by the harness: {paths} does not exist or is empty."
     " The task is graded only from that exact path; files elsewhere, such as"
-    " in /tmp/work, are not graded. Write the deliverable there now (copy or"
-    " zip your files into it), check it with ls -la, then give your final"
-    " summary.]"
+    " in /tmp/work, are not graded. Build the deliverable file now and hand it"
+    " over with submit_deliverable (it copies it to that path), then give your"
+    " final summary.]"
 )
 # Every CHECKPOINT_CALLS tool calls the harness reminds the model to write the
 # deliverable (ADR 0005); 0 turns it off.
@@ -99,8 +99,8 @@ CHECKPOINT_CALLS = int(os.environ.get("CHECKPOINT_CALLS", "40"))
 CHECKPOINT_NOTE = (
     "\n[checkpoint: {n} tool calls used. If the deliverable the task asks for"
     " is not written yet, write a complete first version now from what you"
-    " know, at the exact path the task names for it (files left in /tmp/work"
-    " are not graded), then improve it in place.]"
+    " know and hand it over with submit_deliverable (files left in /tmp/work"
+    " are not graded), then improve it and submit again.]"
 )
 FINISH_MARGIN_SEC = 180
 RETRY_WAITS = (5, 15, 30, 60, 120)
@@ -289,6 +289,18 @@ TOOLS = [
         old_text={"type": "string"},
         new_text={"type": "string"},
         replace_all={"type": "boolean"},
+    ),
+    tool(
+        "submit_deliverable",
+        "Hand a finished deliverable file to the harness, which copies it to"
+        " the exact graded path the task names and confirms the size. Use it"
+        " as soon as a first complete version exists, and again after each"
+        " improvement: only the last submitted version is graded.",
+        ["path"],
+        path={
+            "type": "string",
+            "description": "The file you built, e.g. /tmp/work/submission.zip.",
+        },
     ),
 ]
 MCP_TOOLS = [
@@ -1682,6 +1694,7 @@ class Agent:
           "read_file": self.read_file,
           "write_file": self.write_file,
           "edit_file": self.edit_file,
+          "submit_deliverable": self.submit_deliverable,
       }.get(name)
       if not handler:
         return f"error: there is no tool named {name}"
@@ -1696,6 +1709,46 @@ class Agent:
         RuntimeError,
     ) as exc:
       return f"error: {type(exc).__name__}: {exc}"
+
+  async def submit_deliverable(self, path: str) -> str:
+    """Copies the model's finished file to the instruction's deliverable path.
+
+    The model decides what the deliverable is; the harness owns where it goes
+    (ADR 0008), so a wrong folder can no longer lose the work.
+
+    Args:
+      path: The file the model built, absolute or workdir-relative.
+
+    Returns:
+      The graded path and size, or an error the model can act on.
+    """
+    dests = deliverable_paths(self.session.instruction)
+    if len(dests) != 1:
+      return (
+          "error: the task does not name exactly one deliverable path"
+          f" ({', '.join(dests) or 'none found'}); write the deliverable"
+          " where the task says instead"
+      )
+    src, dest = posixpath.normpath(self.path(path)), dests[0]
+    if dest.endswith("/"):
+      dest = posixpath.join(dest, posixpath.basename(src))
+    q = shlex.quote
+    copy = "" if src == dest else (
+        f"mkdir -p {q(posixpath.dirname(dest))} && cp -f {q(src)} {q(dest)} && "
+    )
+    result = await self.session.exec(
+        f"test -s {q(src)} || {{ echo 'no such file, or it is empty:'"
+        f" {q(src)}; exit 1; }}; {copy}stat -c %s {q(dest)}",
+        60,
+    )
+    output = (result.get("output") or "").strip()
+    if result.get("exit_code") != 0:
+      return f"error: {output[-500:] or 'the copy failed'}"
+    await self.session.log(f"deliverable submitted: {src} -> {dest}")
+    return (
+        f"submitted: {dest} ({output.splitlines()[-1]} bytes). This is the"
+        " graded file; submit again after any change."
+    )
 
   def path(self, path: str) -> str:
     """Resolves `path` relative to `self.session.workdir` if not absolute.

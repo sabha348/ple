@@ -34,6 +34,15 @@ Watching Claude do something is **exposure**, not a level.
   without help. 4 of 5 matched; picked the right root cause (the model ignored an instruction the
   harness never enforced). Level 2 for this classification task; not yet shown on a new problem.
 
+- **Completion-gate root cause (2027-01-01):** identified "harness accepts done without checking" as the
+  root cause without hints; designed check-and-send-back. Level 2.
+- **Tool contract design (2027-01-01):** asked "why does the model put the file there? the model should hand
+  it over and the harness should place it", unprompted. That is an explicit tool contract, better than the
+  rescue idea Claude offered. First independent architectural proposal, and it is in the code
+  (ADR 0008). Level 2–3 for design; implementation was Claude's.
+- Misconception fixed: thought reading the path from the instruction was special-casing "because the path
+  contains slashes". The real test is whether the same code behaves the same on unseen tasks.
+
 ### 4. Concepts independently implemented
 - (none yet)
 

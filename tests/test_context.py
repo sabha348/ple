@@ -4,6 +4,8 @@ Run: uv run --no-project --with openai --with websockets python -m unittest disc
 """
 import asyncio
 import os
+import subprocess
+import tempfile
 import sys
 import types
 import unittest
@@ -237,6 +239,82 @@ class MissingDeliverables(unittest.TestCase):
     s = GateSession("write your deliverable to `/filesystem/my task/a b.zip`.")
     missing(s)
     self.assertIn("'/filesystem/my task/a b.zip'", s.commands[0])
+
+
+class ShellSession(FakeSession):
+  """Runs commands in a real local shell, so cp/test/stat behave for real."""
+
+  def __init__(self, instruction, workdir):
+    super().__init__()
+    self.instruction, self.workdir = instruction, workdir
+
+  async def exec(self, command, timeout_sec=120):
+    r = subprocess.run(["bash", "-c", command], capture_output=True, text=True)
+    return {"exit_code": r.returncode, "output": r.stdout + r.stderr}
+
+
+class SubmitDeliverable(unittest.TestCase):
+
+  def setUp(self):
+    self.root = tempfile.mkdtemp()
+    self.dest = os.path.join(self.root, "task", "output", "submission.zip")
+    self.built = os.path.join(self.root, "work", "submission.zip")
+    os.makedirs(os.path.dirname(self.built))
+    with open(self.built, "w") as f:
+      f.write("zipdata")
+
+  def submit(self, instruction, path):
+    session = ShellSession(instruction, os.path.join(self.root, "task"))
+    a = types.SimpleNamespace(session=session)
+    a.path = lambda p: serve.Agent.path(a, p)
+    return asyncio.run(serve.Agent.submit_deliverable(a, path))
+
+  def preamble(self, dest):
+    return f"... write your deliverable to `{dest}`. ..."
+
+  def test_the_file_is_copied_to_the_graded_path_and_confirmed(self):
+    out = self.submit(self.preamble(self.dest), self.built)
+    self.assertTrue(out.startswith(f"submitted: {self.dest} (7 bytes)"), out)
+    with open(self.dest) as f:
+      self.assertEqual(f.read(), "zipdata")
+
+  def test_resubmitting_replaces_the_graded_file(self):
+    self.submit(self.preamble(self.dest), self.built)
+    with open(self.built, "w") as f:
+      f.write("better zipdata")
+    self.submit(self.preamble(self.dest), self.built)
+    with open(self.dest) as f:
+      self.assertEqual(f.read(), "better zipdata")
+
+  def test_a_missing_file_is_an_error_and_nothing_is_written(self):
+    out = self.submit(self.preamble(self.dest), "/nope/missing.zip")
+    self.assertTrue(out.startswith("error:"), out)
+    self.assertFalse(os.path.exists(self.dest))
+
+  def test_an_empty_file_is_refused(self):
+    open(self.built, "w").close()
+    self.assertTrue(self.submit(self.preamble(self.dest), self.built).startswith("error:"))
+
+  def test_submitting_the_graded_file_itself_just_confirms_it(self):
+    os.makedirs(os.path.dirname(self.dest))
+    with open(self.dest, "w") as f:
+      f.write("abc")
+    self.assertIn("(3 bytes)", self.submit(self.preamble(self.dest), self.dest))
+
+  def test_a_relative_path_is_read_from_the_workdir(self):
+    os.makedirs(os.path.join(self.root, "task"))
+    with open(os.path.join(self.root, "task", "draft.zip"), "w") as f:
+      f.write("rel")
+    self.assertIn("(3 bytes)", self.submit(self.preamble(self.dest), "draft.zip"))
+
+  def test_a_folder_deliverable_keeps_the_file_name(self):
+    folder = os.path.join(self.root, "task", "out") + "/"
+    out = self.submit(f"write your deliverables to `{folder}`.", self.built)
+    self.assertTrue(os.path.exists(folder + "submission.zip"), out)
+
+  def test_no_deliverable_path_is_a_clear_error(self):
+    out = self.submit("Design a pump.", self.built)
+    self.assertTrue(out.startswith("error:") and "none found" in out, out)
 
 
 if __name__ == "__main__":
