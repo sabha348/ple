@@ -19,3 +19,15 @@
 ## Status after run 6
 `kit check`: **ready to submit**, with 1 of 29 dev tasks usable. Warning: experiments.csv changed after the
 artifacts were made; it is not harness code.
+
+## Run 7: the Google AI Studio free tier (2027-01-01, evening)
+- `gemini-4-hydrogen` (an allowed competition model) answered through our harness with no code change
+  (thought signatures were already handled), but the free tier allows **20 requests per day**. The run
+  ended with 429 after 17 model calls, about 0.11M tokens. Latency varied from 7 s to over 5 min per call.
+- `gemma-4-26b` on AI Studio is limited to **16,000 input tokens per minute**, smaller than one of our calls
+  (30–40k tokens), so it cannot run a task at all.
+- The kit's export replaced run 6's artifact with the empty one in the working tree; it was restored from
+  git before committing, and `submission.yaml` was reverted to `google-cloud/gemma-4-26b` so the declared
+  model matches the committed artifacts.
+- Lesson: check the published per-model limits (requests/day, tokens/minute) before a run. A successful
+  single request proves access, not capacity.
