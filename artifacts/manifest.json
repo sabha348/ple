@@ -1,13 +1,13 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-31T15:03:03Z",
+  "created": "2027-01-01T15:06:00Z",
   "harness": {
     "name": "ple-harness",
     "model_api": "google-cloud/gemma-4-26b",
-    "tree": "937d44110b8ca4ad7362861fc44a1ec88c3818c6cf2270dbf77e4188e8339da0",
+    "tree": "f53b3bde34eee165252dcb9c4d844d74d78acd45e30d65591c0468a8f1e43a85",
     "files": {
-      ".gitignore": "100644 fda3ba9bfb473fac576abce66431240652b74131",
+      ".gitignore": "100644 510d6468eef5d03443f54631ef125d904e13001e",
       "CLAUDE.md": "100644 54efe6d499c20899f81ea44a750cccc034f4d3b8",
       "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
       "README.md": "100644 ffe370cfabe27817ee8795ef5fabf66eaa13e6a9",
@@ -15,31 +15,40 @@
       "docs/adr/0002-model-and-provider.md": "100644 bd6746722ad5752668d45b896279064ee71708ff",
       "docs/adr/0003-pass-through-model-proxy.md": "100644 e5ae4e32bce01c8851b103f09f7cc26f029d9f8e",
       "docs/adr/0004-token-control.md": "100644 931b57ac264281f2509b6d800014d5b22468492c",
-      "docs/learning-log.md": "100644 cae5d022d2544fe74d0b686ff8a2282cb9ef836c",
-      "experiments.csv": "100644 09ebbda50f85f46b8b26dfc9b5c1c9a10ee589fa",
+      "docs/adr/0005-save-results-and-checkpoint.md": "100644 4b2721567d6fb0a42e1fe457856965ef545b4266",
+      "docs/adr/0006-shorten-in-batches-option.md": "100644 a74b7b0d4aad2c7baab874428e297a76cf0bf4a2",
+      "docs/adr/0007-completion-gate.md": "100644 9a6104fa27ed7a4baa974ec46bb89c399eff7077",
+      "docs/adr/0008-submit-deliverable-tool.md": "100644 ebba4bddb0a4e05ae024ca86e34dc8da54912b3f",
+      "docs/learning-log.md": "100644 c33b161a237d641b4839a65ddd5a6ac71f3f2e59",
+      "experiments.csv": "100644 03a54503e770a3046f9883fa13b89fb905adc074",
       "harness.py": "100644 e55329d5f4d1cfe12f1cd663a8800cce041a0919",
       "notes/01-kit-recon.md": "100644 8fc90dba55a815f4b9cf51cd7bddc0a8b2cce1d5",
+      "notes/02-local-model-test.md": "100644 800a5c312976201d08e44f235b7d3422a630c0b9",
+      "notes/runbook.md": "100644 b7300c5c7c1820a2cfc6652ccef7ac6111f63fc9",
       "requirements.txt": "100644 13ba6dbe5a230d71da63dd42ee49e86f580056dc",
-      "serve.py": "100644 ed6a6b7feadcbbd97f8f8d41e3f66912c3c0cc58",
+      "serve.py": "100644 080a94d7637f672d7575807dabd60770dfc1b16b",
       "submission.yaml": "100644 43aa7d8ab5e205223c9f00541fe01508e406a163",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
-      "tests/test_context.py": "100644 bd2277c19d5b689342af6a64ad7cd1a84b3a2d76",
+      "tests/test_context.py": "100644 f9917d02656aff89f090df1ca8b7c6dcf92fe666",
+      "tools/fake_model/fake_model.py": "100644 869eec468ab0be4c60f88c5016ec78536188804d",
       "tools/model_proxy/passthrough.py": "100644 20bdd31ecff055c46965f340e4675ad2b3ac1daa",
       "tools/model_proxy/start.sh": "100755 72ad4fba27d8fb3a471a13450913542cc5dcf743"
     },
-    "commit": "3d9394622fbc18772d925ee20a143c9f22ce51ba",
+    "commit": "98db1ace314bf90196732b5a2dee8f61c343475a",
     "dirty": false
   },
   "tasks": {
     "heat-rejection-life-cycle-cost": {
-      "run": "ple-harness-20261231-144106",
-      "trial": "heat-rejection-life-cycle-cost__zWawMaU",
-      "ended": "harness: NonZeroAgentExitCodeError",
+      "run": "ple-harness-20270101-145143",
+      "trial": "heat-rejection-life-cycle-cost__5WvgBo2",
+      "ended": "ok",
       "reward": 0.0,
-      "tree": "937d44110b8ca4ad7362861fc44a1ec88c3818c6cf2270dbf77e4188e8339da0",
+      "tree": "f53b3bde34eee165252dcb9c4d844d74d78acd45e30d65591c0468a8f1e43a85",
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-      "files": {},
-      "final_message": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "files": {
+        "filesystem/final_batch4__mechanical_task3_ct_heat_lcc__blind/output/submission.zip": "abe604cf3aa42533c6eb21d3814d25bc76da082b"
+      },
+      "final_message": "ca8365525955ff4149d3770cfec421f29d2bd265",
       "deleted": [],
       "skipped": []
     }
