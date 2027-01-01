@@ -79,6 +79,12 @@ Watching Claude do something is **exposure**, not a level.
   (build, run, ps, logs, exec), `uv` (Python environments).
 
 ### 8. Mistakes and misconceptions
+- **Attribution without evidence (run 6, 2027-01-01):** credited "capping and grepping" for the improvement.
+  But capping was already in run 5, and the model grepped saved files 0 times. Habit: check each claimed
+  cause against the logs before accepting it. Also: four changes at once plus one run each means no single
+  cause can be identified.
+- Did not yet know how to separate "harness problem" from "model problem". Method shown: verify each side
+  independently (file integrity and hand-over log vs the task's own stated requirements).
 - **Hypothesis not checked against the exact evidence (2026-12-31):** blamed the 12 extra characters on
   "an extra newline each time", but that predicts 1–2 characters, not 12. The real cause was the
   `exit code 0` line (11 characters + newline), and it was a test bug, not a harness bug. The proposed fix
